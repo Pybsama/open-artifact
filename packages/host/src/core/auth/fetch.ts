@@ -14,8 +14,11 @@ export async function fetchJson(fetcher: typeof fetch, url: string, init: Reques
   const headers = new Headers(init.headers);
   if (!headers.has('accept')) headers.set('accept', 'application/json');
   const response = await fetcher(url, { ...init, headers, redirect: 'error', signal: AbortSignal.timeout(10_000) });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new Error(`${init.method ?? 'GET'} ${url} answered ${response.status}`);
+  }
   const text = await response.text();
-  if (!response.ok) throw new Error(`${init.method ?? 'GET'} ${url} answered ${response.status}`);
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -25,7 +28,7 @@ export async function fetchJson(fetcher: typeof fetch, url: string, init: Reques
 
 /** An object's string field, or undefined. */
 export function stringField(value: unknown, key: string): string | undefined {
-  if (typeof value !== 'object' || value === null) return undefined;
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || !Object.hasOwn(value, key)) return undefined;
   const field = (value as Record<string, unknown>)[key];
   return typeof field === 'string' && field !== '' ? field : undefined;
 }

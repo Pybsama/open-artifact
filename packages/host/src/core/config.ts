@@ -238,7 +238,7 @@ function parseAuth(text: string | undefined): AuthConfig[] {
   const ids = new Set<string>();
   return value.map((entry: unknown, index): AuthConfig => {
     const where = `entry ${index}`;
-    if (typeof entry !== 'object' || entry === null) throw new ConfigError(variable, `${where} is not an object.`);
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) throw new ConfigError(variable, `${where} is not an object.`);
     const e = entry as Record<string, unknown>;
     const str = (key: string, required: boolean): string | undefined => {
       const v = e[key];
@@ -256,9 +256,13 @@ function parseAuth(text: string | undefined): AuthConfig[] {
         break;
       case 'oidc': {
         const issuer = str('issuer', true)!;
+        let issuerUrl: URL;
         try {
-          if (new URL(issuer).protocol !== 'https:' && !isLocalHost(new URL(issuer).hostname)) throw new Error('http');
+          issuerUrl = new URL(issuer);
         } catch {
+          throw new ConfigError(variable, `${where} (oidc) needs "issuer" as an https URL, not ${issuer}`);
+        }
+        if (issuerUrl.protocol !== 'https:' && !(issuerUrl.protocol === 'http:' && isLocalHost(issuerUrl.hostname))) {
           throw new ConfigError(variable, `${where} (oidc) needs "issuer" as an https URL, not ${issuer}`);
         }
         const scopes = e.scopes;
@@ -285,7 +289,7 @@ function parseAuth(text: string | undefined): AuthConfig[] {
         } catch {
           throw new ConfigError(variable, `${where} (cloudflare-access) needs "teamDomain" as https://<team>.cloudflareaccess.com, not ${raw}`);
         }
-        if (team.protocol !== 'https:' || team.pathname.replace(/\/+$/, '') !== '' || team.search || team.username || team.password) {
+        if (team.protocol !== 'https:' || team.pathname.replace(/\/+$/, '') !== '' || team.search || team.hash || team.username || team.password) {
           throw new ConfigError(variable, `${where} (cloudflare-access) needs "teamDomain" as https://<team>.cloudflareaccess.com, not ${raw}`);
         }
         out = { kind: 'cloudflare-access', teamDomain: team.origin, aud: str('aud', true)! };

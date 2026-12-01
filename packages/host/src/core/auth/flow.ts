@@ -89,7 +89,17 @@ export async function openFlow(request: Request, provider: string, state: string
   } catch {
     return null;
   }
-  if (typeof flow !== 'object' || flow === null || typeof flow.s !== 'string' || typeof flow.r !== 'string' || typeof flow.exp !== 'number') return null;
+  if (
+    typeof flow !== 'object' ||
+    flow === null ||
+    Array.isArray(flow) ||
+    typeof flow.s !== 'string' ||
+    typeof flow.r !== 'string' ||
+    typeof flow.exp !== 'number' ||
+    !Number.isFinite(flow.exp) ||
+    (flow.n !== undefined && typeof flow.n !== 'string') ||
+    (flow.v !== undefined && typeof flow.v !== 'string')
+  ) return null;
   if (flow.p !== provider) return null;
   if (flow.exp <= Math.floor(now.getTime() / 1000)) return null;
   if (!timingSafeEqual(flow.s, state)) return null;

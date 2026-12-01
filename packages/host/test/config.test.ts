@@ -100,3 +100,20 @@ test('OA_AUTH, OA_OWNERS, OA_SIGNUP, OA_LINK_MAX_ROLE and OA_PUBLIC_ACCESS are v
   fails({ OA_LINK_MAX_ROLE: 'owner' }, 'OA_LINK_MAX_ROLE');
   fails({ OA_PUBLIC_ACCESS: 'maybe' }, 'OA_PUBLIC_ACCESS');
 });
+
+test('OA_AUTH rejects non-http(s) local OIDC issuers, hash fragments on Cloudflare Access teamDomain, and array entries', () => {
+  fails({ OA_AUTH: '[[]]' }, 'OA_AUTH', /not an object/);
+  fails({ OA_AUTH: '[{"kind":"oidc","id":"g","name":"G","issuer":"ftp://localhost/idp","clientId":"c"}]' }, 'OA_AUTH', /issuer/);
+  fails({ OA_AUTH: '[{"kind":"oidc","id":"g","name":"G","issuer":"ws://127.0.0.1:8080","clientId":"c"}]' }, 'OA_AUTH', /issuer/);
+  assert.ok(
+    parseConfig({
+      OA_SIGNING_KEYS: KEY,
+      OA_AUTH: '[{"kind":"oidc","id":"g","name":"G","issuer":"http://localhost:8080","clientId":"c"}]',
+    }),
+  );
+  fails(
+    { OA_AUTH: '[{"kind":"cloudflare-access","teamDomain":"https://team.cloudflareaccess.com#frag","aud":"aud-1"}]' },
+    'OA_AUTH',
+    /teamDomain/,
+  );
+});
